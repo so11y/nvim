@@ -7,9 +7,11 @@ local M = {
         'jsonls',
         'lua_ls',
         'tag_fix',
+        'tsc',
         'unocss',
         'vtsls',
         'vue_ls',
+        'vue_ls_v4',
     },
 }
 
@@ -33,6 +35,11 @@ function M.setup()
     vim.lsp.config('*', { capabilities = M.capabilities })
     vim.lsp.config('vtsls', require('modules.language.lsp.servers.vtsls'))
     vim.lsp.config('vue_ls', require('modules.language.lsp.servers.vue_ls'))
+    vim.lsp.config('tsc', require('modules.language.lsp.servers.tsc'))
+    vim.lsp.config(
+        'vue_ls_v4',
+        require('modules.language.lsp.servers.vue_ls_v4')
+    )
     vim.lsp.config('unocss', require('modules.language.lsp.servers.unocss'))
     vim.lsp.config(
         'emmet_language_server',
@@ -75,7 +82,11 @@ function M.setup()
             end
             local client = vim.lsp.get_client_by_id(ev.data.client_id)
             if
-                (client.name == 'vue_ls' or client.name == 'html')
+                (
+                    client.name == 'vue_ls'
+                    or client.name == 'vue_ls_v4'
+                    or client.name == 'html'
+                )
                 and client:supports_method('textDocument/linkedEditingRange')
             then
                 vim.schedule(function()

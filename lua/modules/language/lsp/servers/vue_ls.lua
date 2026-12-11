@@ -1,11 +1,10 @@
 local on_init = vim.lsp.config.vue_ls.on_init
-
-local function normalize(root)
-    local path = vim.fs.normalize(root, { expand_env = false }):gsub('/$', '')
-    return vim.fn.has('win32') == 1 and path:lower() or path
-end
+local project = require('modules.language.lsp.vue_project')
 
 return {
+    root_dir = project.root_dir('vue_ls', function(_, on_dir, root)
+        on_dir(root)
+    end),
     -- emmet_language_server owns abbreviation completion.
     settings = {
         emmet = { showExpandedAbbreviation = 'never' },
@@ -15,11 +14,11 @@ return {
         local handler = client.handlers['tsserver/request']
         client.handlers['tsserver/request'] = function(err, request, context)
             local root = client.config.root_dir
-                and normalize(client.config.root_dir)
+                and project.normalize(client.config.root_dir)
             local ts_client, ts_root
             for _, candidate in ipairs(vim.lsp.get_clients({ name = 'vtsls' })) do
                 local candidate_root = candidate.config.root_dir
-                    and normalize(candidate.config.root_dir)
+                    and project.normalize(candidate.config.root_dir)
                 if
                     root
                     and candidate_root
@@ -45,6 +44,12 @@ return {
             bufnr = bufnr
                 or next(client.attached_buffers)
                 or (ts_client and next(ts_client.attached_buffers))
+            if not bufnr then
+                -- A late request can outlive the last buffer during a switch.
+                -- A nil bufnr would let upstream pick any workspace's vtsls.
+                client:notify('tsserver/response', { { request[1][1] } })
+                return
+            end
             -- Server requests omit bufnr. Bind them to the originating workspace
             -- before delegating protocol forwarding and startup retries upstream.
             context.bufnr = bufnr
